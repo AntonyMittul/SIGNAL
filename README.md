@@ -26,6 +26,27 @@ uvicorn app.main:app --reload --port 8000
 
 The backend expects PostgreSQL at the `DATABASE_URL` in `.env`. No GDELT API key is required. API documentation is available at `http://localhost:8000/docs` once the server is running.
 
+If Alembic reports `password authentication failed for user "signal"`, PostgreSQL is running but the credentials in `backend/.env` do not match a local PostgreSQL role. Connect through pgAdmin or `psql` as an administrator and run:
+
+```sql
+CREATE USER signal WITH PASSWORD 'choose-a-password';
+CREATE DATABASE signal OWNER signal;
+```
+
+If the role already exists, reset it instead:
+
+```sql
+ALTER USER signal WITH PASSWORD 'choose-a-password';
+```
+
+Then set the same password in `backend/.env`:
+
+```env
+DATABASE_URL=postgresql+psycopg://signal:choose-a-password@localhost:5432/signal
+```
+
+Run `alembic upgrade head` again from the `backend` directory. If the password contains URL-reserved characters such as `@`, `:` or `/`, URL-encode them in `DATABASE_URL`.
+
 ## Phase 2: GDELT ingestion
 
 From the `backend` directory, create the PostgreSQL schema and fetch real articles:
