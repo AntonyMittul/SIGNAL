@@ -1,0 +1,10 @@
+{
+  "description": "Stay informed with a curated hub of global technology and AI news, trends, and important developments for professionals and curious readers.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

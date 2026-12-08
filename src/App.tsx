@@ -1,0 +1,462 @@
+import { useMemo, useState, type FormEvent } from "react";
+
+type IconName = "arrow" | "bookmark" | "check" | "chevron" | "clock" | "close" | "menu" | "search";
+
+function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  const paths: Record<IconName, React.ReactNode> = {
+    arrow: (
+      <>
+        <path d="M5 12h14" />
+        <path d="m13 6 6 6-6 6" />
+      </>
+    ),
+    bookmark: <path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4V4.8Z" />,
+    check: <path d="m5 12 4 4L19 6" />,
+    chevron: <path d="m9 18 6-6-6-6" />,
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </>
+    ),
+    close: (
+      <>
+        <path d="m6 6 12 12" />
+        <path d="m18 6-12 12" />
+      </>
+    ),
+    menu: (
+      <>
+        <path d="M4 7h16" />
+        <path d="M4 12h16" />
+        <path d="M4 17h16" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-4-4" />
+      </>
+    ),
+  };
+
+  return (
+    <svg
+      aria-hidden="true"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {paths[name]}
+    </svg>
+  );
+}
+
+const topics = [
+  "All stories",
+  "Artificial Intelligence",
+  "Startups",
+  "Cybersecurity",
+  "Science",
+  "Future of Work",
+];
+
+const trending = [
+  {
+    number: "01",
+    title: "Open-source AI models are closing the gap",
+    source: "AI & Machine Learning",
+    time: "18 min read",
+  },
+  {
+    number: "02",
+    title: "Why spatial computing is having its real moment now",
+    source: "Emerging Technology",
+    time: "7 min read",
+  },
+  {
+    number: "03",
+    title: "Inside the race to build sovereign cloud infrastructure",
+    source: "Global Technology",
+    time: "11 min read",
+  },
+];
+
+const stories = [
+  {
+    id: 1,
+    category: "Cybersecurity",
+    title: "The new playbook for defending the AI-powered enterprise",
+    excerpt:
+      "Security leaders are rebuilding their stacks as autonomous threats begin to move at machine speed.",
+    source: "Protocol",
+    time: "4 hours ago",
+    art: "security",
+  },
+  {
+    id: 2,
+    category: "Science",
+    title: "Quantum networks just crossed a critical distance barrier",
+    excerpt:
+      "A breakthrough in stable entanglement could accelerate the arrival of a truly secure quantum internet.",
+    source: "New Scientist",
+    time: "6 hours ago",
+    art: "quantum",
+  },
+  {
+    id: 3,
+    category: "Future of Work",
+    title: "What the first generation of AI-native companies looks like",
+    excerpt:
+      "Small teams, ambitious scope, and software agents everywhere: a new operating model is taking shape.",
+    source: "The Information",
+    time: "Yesterday",
+    art: "work",
+  },
+  {
+    id: 4,
+    category: "Startups",
+    title: "The climate tech founders solving for resilience, not hype",
+    excerpt:
+      "A global class of builders is turning extreme-weather adaptation into a fast-growing industry.",
+    source: "Sifted",
+    time: "Yesterday",
+    art: "climate",
+  },
+  {
+    id: 5,
+    category: "Artificial Intelligence",
+    title: "Small language models are moving intelligence to the edge",
+    excerpt:
+      "Efficient models are bringing private, personalized AI to devices without a trip to the cloud.",
+    source: "MIT Technology Review",
+    time: "2 days ago",
+    art: "models",
+  },
+  {
+    id: 6,
+    category: "Science",
+    title: "The next generation of batteries is finally leaving the lab",
+    excerpt:
+      "Solid-state breakthroughs promise safer vehicles and a radically more flexible energy grid.",
+    source: "Wired",
+    time: "2 days ago",
+    art: "battery",
+  },
+];
+
+export default function App() {
+  const [activeTopic, setActiveTopic] = useState("All stories");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [bookmarks, setBookmarks] = useState<number[]>([]);
+  const [subscribed, setSubscribed] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+
+  const filteredStories = useMemo(() => {
+    const matching = stories.filter((story) => {
+      const matchesTopic = activeTopic === "All stories" || story.category === activeTopic;
+      const searchable = `${story.title} ${story.excerpt} ${story.category}`.toLowerCase();
+      return matchesTopic && searchable.includes(query.toLowerCase());
+    });
+    return showAll ? matching : matching.slice(0, 3);
+  }, [activeTopic, query, showAll]);
+
+  const subscribe = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSubscribed(true);
+  };
+
+  const toggleBookmark = (id: number) => {
+    setBookmarks((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  };
+
+  return (
+    <div className="site-shell">
+      <div className="ambient ambient-one" />
+      <div className="ambient ambient-two" />
+
+      <header className="topbar">
+        <a className="brand" href="#" aria-label="Signal home">
+          <span className="brand-mark">
+            <i />
+            <i />
+            <i />
+          </span>
+          SIGNAL<span className="brand-dot">.</span>
+        </a>
+
+        <nav className="desktop-nav" aria-label="Main navigation">
+          <a className="active" href="#latest">
+            Latest
+          </a>
+          <a href="#topics">Topics</a>
+          <a href="#briefing">The Briefing</a>
+          <a href="#about">About</a>
+        </nav>
+
+        <div className="header-actions">
+          <button
+            className="icon-button"
+            onClick={() => setSearchOpen(!searchOpen)}
+            aria-label="Search"
+          >
+            <Icon name={searchOpen ? "close" : "search"} />
+          </button>
+          <a className="briefing-button" href="#briefing">
+            Get the briefing <Icon name="arrow" size={16} />
+          </a>
+          <button
+            className="menu-button"
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label="Open navigation"
+          >
+            <Icon name={menuOpen ? "close" : "menu"} size={22} />
+          </button>
+        </div>
+
+        {searchOpen && (
+          <div className="search-panel">
+            <Icon name="search" />
+            <input
+              autoFocus
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search technology, AI, science..."
+              aria-label="Search stories"
+            />
+            <span>ESC</span>
+          </div>
+        )}
+
+        {menuOpen && (
+          <nav className="mobile-nav" aria-label="Mobile navigation">
+            <a href="#latest" onClick={() => setMenuOpen(false)}>
+              Latest
+            </a>
+            <a href="#topics" onClick={() => setMenuOpen(false)}>
+              Topics
+            </a>
+            <a href="#briefing" onClick={() => setMenuOpen(false)}>
+              The Briefing
+            </a>
+            <a href="#about" onClick={() => setMenuOpen(false)}>
+              About
+            </a>
+          </nav>
+        )}
+      </header>
+
+      <main>
+        <section className="hero">
+          <img
+            src="/assets/ai-world-hero.png"
+            alt="Robotic hand interacting with a digital globe"
+          />
+          <div className="hero-shade" />
+          <div className="hero-grid" />
+          <div className="hero-content">
+            <p className="eyebrow">
+              <span /> Intelligence for what’s next
+            </p>
+            <h1>
+              The world is changing.
+              <br />
+              <em>Stay ahead of it.</em>
+            </h1>
+            <p className="hero-copy">
+              Essential reporting on artificial intelligence, emerging technology, and the forces
+              reshaping our future.
+            </p>
+            <a href="#latest" className="primary-button">
+              Explore today’s stories <Icon name="arrow" />
+            </a>
+          </div>
+          <div className="hero-status">
+            <span className="pulse" />
+            <div>
+              <strong>Live intelligence</strong>
+              <small>Updated 12 min ago</small>
+            </div>
+          </div>
+        </section>
+
+        <section className="trending-section" aria-labelledby="trending-title">
+          <div className="section-label">
+            <span>Now trending</span>
+            <p>What the world is reading</p>
+          </div>
+          <div className="trend-list">
+            {trending.map((item) => (
+              <a href="#latest" className="trend-item" key={item.number}>
+                <span className="trend-number">{item.number}</span>
+                <div>
+                  <h3>{item.title}</h3>
+                  <p>
+                    {item.source} <i /> {item.time}
+                  </p>
+                </div>
+                <span className="trend-arrow">
+                  <Icon name="chevron" />
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+
+        <section className="latest-section" id="latest">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow dark">
+                <span /> Curated intelligence
+              </p>
+              <h2>
+                Latest <em>stories</em>
+              </h2>
+            </div>
+            <p>
+              The signal in the noise — selected and contextualized by our global editorial team.
+            </p>
+          </div>
+
+          <div className="topic-row" id="topics" aria-label="Filter by topic">
+            {topics.map((topic) => (
+              <button
+                className={activeTopic === topic ? "active" : ""}
+                onClick={() => {
+                  setActiveTopic(topic);
+                  setShowAll(false);
+                }}
+                key={topic}
+              >
+                {topic}
+              </button>
+            ))}
+          </div>
+
+          <div className="story-grid">
+            {filteredStories.map((story, index) => (
+              <article className={`story-card ${index === 0 ? "featured" : ""}`} key={story.id}>
+                <div className={`story-art ${story.art}`}>
+                  <span className="art-orbit orbit-one" />
+                  <span className="art-orbit orbit-two" />
+                  <span className="art-core" />
+                  <div className="art-grid" />
+                </div>
+                <div className="story-body">
+                  <div className="story-meta">
+                    <span>{story.category}</span>
+                    <button
+                      className={bookmarks.includes(story.id) ? "saved" : ""}
+                      onClick={() => toggleBookmark(story.id)}
+                      aria-label={
+                        bookmarks.includes(story.id) ? "Remove bookmark" : "Bookmark story"
+                      }
+                    >
+                      <Icon name={bookmarks.includes(story.id) ? "check" : "bookmark"} />
+                    </button>
+                  </div>
+                  <h3>{story.title}</h3>
+                  <p>{story.excerpt}</p>
+                  <div className="story-footer">
+                    <span>{story.source}</span>
+                    <span>
+                      <Icon name="clock" size={14} /> {story.time}
+                    </span>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {filteredStories.length === 0 && (
+            <div className="empty-state">
+              <p>No stories match this search yet.</p>
+              <button
+                onClick={() => {
+                  setQuery("");
+                  setActiveTopic("All stories");
+                }}
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
+
+          {!showAll && filteredStories.length > 0 && (
+            <button className="load-button" onClick={() => setShowAll(true)}>
+              View more stories <Icon name="arrow" />
+            </button>
+          )}
+        </section>
+
+        <section className="briefing-section" id="briefing">
+          <div className="briefing-glow" />
+          <div className="briefing-content">
+            <p className="eyebrow">
+              <span /> The daily signal
+            </p>
+            <h2>
+              Clarity, delivered
+              <br />
+              to your <em>inbox.</em>
+            </h2>
+            <p>
+              One essential briefing. The most consequential developments in technology and AI,
+              every weekday morning.
+            </p>
+          </div>
+          {subscribed ? (
+            <div className="success-card">
+              <span>
+                <Icon name="check" size={22} />
+              </span>
+              <div>
+                <strong>You’re on the list.</strong>
+                <p>Look out for your first briefing tomorrow morning.</p>
+              </div>
+            </div>
+          ) : (
+            <form className="subscribe-form" onSubmit={subscribe}>
+              <label htmlFor="email">Your email address</label>
+              <div>
+                <input id="email" type="email" placeholder="you@company.com" required />
+                <button type="submit">
+                  Join the briefing <Icon name="arrow" size={17} />
+                </button>
+              </div>
+              <small>No noise. No spam. Unsubscribe anytime.</small>
+            </form>
+          )}
+        </section>
+      </main>
+
+      <footer id="about">
+        <a className="brand footer-brand" href="#">
+          <span className="brand-mark">
+            <i />
+            <i />
+            <i />
+          </span>
+          SIGNAL<span className="brand-dot">.</span>
+        </a>
+        <p>Global technology intelligence for curious minds.</p>
+        <div className="footer-links">
+          <a href="#latest">Stories</a>
+          <a href="#topics">Topics</a>
+          <a href="#briefing">Newsletter</a>
+          <a href="#">Privacy</a>
+        </div>
+        <small>© 2025 Signal Intelligence</small>
+      </footer>
+    </div>
+  );
+}
