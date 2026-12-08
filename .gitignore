@@ -3,6 +3,9 @@ dist/
 build/
 .cache/
 .env*
+!.env.example
+__pycache__/
+*.py[cod]
 .vite/
 vite.config.*.timestamp-*
 *.tsbuildinfo
