@@ -6,6 +6,9 @@ build/
 !.env.example
 __pycache__/
 *.py[cod]
+.venv/
+package-lock.json
+*.db
 .vite/
 vite.config.*.timestamp-*
 *.tsbuildinfo

@@ -1,1 +1,1 @@
-Alembic migration scripts will live here. The initial migration is added in the database setup phase.
+Alembic migration scripts live here. Run `alembic upgrade head` from this directory's parent (`backend`) after configuring `DATABASE_URL`.
