@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 
 type IconName = "arrow" | "bookmark" | "check" | "chevron" | "clock" | "close" | "menu" | "search";
 
@@ -88,6 +88,7 @@ type Story = {
   time: string;
   art: string;
   url: string;
+  imageUrl: string | null;
 };
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
@@ -124,6 +125,17 @@ function formatDiscoveryTime(value: string | null) {
   );
 }
 
+function generatedVisualStyle(title: string): CSSProperties {
+  let hash = 0;
+  for (const character of title) hash = (hash * 31 + character.charCodeAt(0)) | 0;
+  const hue = Math.abs(hash) % 360;
+  const accent = (hue + 48) % 360;
+  return {
+    "--story-hue": `${hue} 58% 30%`,
+    "--story-accent": `${accent} 82% 72%`,
+  } as CSSProperties;
+}
+
 function toStory(article: NewsArticle): Story {
   const category = article.category?.name || "Technology";
   return {
@@ -135,6 +147,7 @@ function toStory(article: NewsArticle): Story {
     time: formatDiscoveryTime(article.discovered_at),
     art: artForCategory[category] || "security",
     url: article.url,
+    imageUrl: article.image_url,
   };
 }
 
@@ -553,7 +566,11 @@ export default function App() {
                 role="button"
                 tabIndex={0}
               >
-                <div className={`story-art ${story.art}`}>
+                <div
+                  className={`story-art ${story.imageUrl ? "has-image" : "generated"} ${story.art}`}
+                  style={story.imageUrl ? undefined : generatedVisualStyle(story.title)}
+                >
+                  {story.imageUrl ? <img src={story.imageUrl} alt="" loading="lazy" /> : null}
                   <span className="art-orbit orbit-one" />
                   <span className="art-orbit orbit-two" />
                   <span className="art-core" />

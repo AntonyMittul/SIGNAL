@@ -539,6 +539,38 @@ h2 em {
     radial-gradient(circle at 55% 55%, rgba(93, 229, 223, 0.26), transparent 28%),
     linear-gradient(135deg, transparent 30%, rgba(255, 255, 255, 0.07));
 }
+.story-art.generated {
+  background:
+    radial-gradient(circle at 50% 45%, hsl(var(--story-accent) / 0.48), transparent 24%),
+    linear-gradient(145deg, hsl(var(--story-hue)), #111817 90%);
+}
+.story-art.generated::before {
+  background:
+    radial-gradient(circle at 72% 24%, hsl(var(--story-accent) / 0.32), transparent 22%),
+    linear-gradient(135deg, transparent 30%, rgba(255, 255, 255, 0.08));
+}
+.story-art.has-image {
+  background: #18211f;
+}
+.story-art.has-image > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.88) contrast(1.02);
+}
+.story-art.has-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 16, 15, 0.05), rgba(10, 16, 15, 0.48));
+}
+.story-art.has-image .art-orbit,
+.story-art.has-image .art-core,
+.story-art.has-image .art-grid {
+  display: none;
+}
 .story-art.security {
   background: linear-gradient(145deg, #112424, #244d4b 55%, #0d1515);
 }

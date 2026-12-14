@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 from app.schemas.summary import SummaryPayload
 
@@ -25,15 +26,27 @@ Article title: {title}
 Source text:
 {source_text[:30000]}
 """
-        response = self.client.models.generate_content(
-            model=self.model_name,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.2,
-                response_mime_type="application/json",
-                response_schema=SummaryPayload,
-            ),
-        )
+        response = None
+        for attempt in range(3):
+            try:
+                response = self.client.models.generate_content(
+                    model=self.model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        temperature=0.2,
+                        response_mime_type="application/json",
+                        response_schema=SummaryPayload,
+                    ),
+                )
+                break
+            except Exception as exc:
+                message = str(exc)
+                transient = any(code in message for code in ("429", "503", "UNAVAILABLE", "RESOURCE_EXHAUSTED"))
+                if not transient or attempt == 2:
+                    raise
+                time.sleep(5 * (attempt + 1))
+        if response is None:
+            raise RuntimeError("Gemini returned no response")
         parsed = getattr(response, "parsed", None)
         if parsed is not None:
             return SummaryPayload.model_validate(parsed)
