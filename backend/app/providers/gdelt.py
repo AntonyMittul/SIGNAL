@@ -125,7 +125,7 @@ class GdeltClient:
                 seen: set[str] = set()
                 for record in payload["articles"]:
                     article = normalize_article(record)
-                    if article and article.normalized_url not in seen:
+                    if article and (article.language or "").casefold() == "english" and article.normalized_url not in seen:
                         results.append(article)
                         seen.add(article.normalized_url)
                 if self.request_interval:

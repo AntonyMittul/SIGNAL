@@ -41,7 +41,7 @@ def article_detail(article: Article) -> ArticleDetail:
 
 
 def filtered_query(category: str | None, source: str | None, search: str | None):
-    conditions = []
+    conditions = [Article.language == "English"]
     if category:
         conditions.append(Category.slug == category)
     if source:
@@ -82,7 +82,7 @@ def get_news(article_id: int, db: Session = Depends(get_db)) -> ArticleDetail:
     article = db.scalar(
         select(Article)
         .options(joinedload(Article.category), joinedload(Article.summary))
-        .where(Article.id == article_id)
+        .where(Article.id == article_id, Article.language == "English")
     )
     if article is None:
         raise HTTPException(status_code=404, detail="Article not found")

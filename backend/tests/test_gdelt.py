@@ -19,8 +19,9 @@ class GdeltTests(unittest.TestCase):
 
     def test_client_deduplicates_and_discards_invalid_records(self):
         payload = {"articles": [
-            {"title": "One", "url": "https://example.com/a?utm_source=x"},
-            {"title": "Duplicate", "url": "https://example.com/a"},
+            {"title": "One", "url": "https://example.com/a?utm_source=x", "language": "English"},
+            {"title": "Duplicate", "url": "https://example.com/a", "language": "English"},
+            {"title": "Non English", "url": "https://example.com/non-english", "language": "German"},
             {"title": "Missing URL"},
         ]}
         def handler(request: httpx.Request) -> httpx.Response:
