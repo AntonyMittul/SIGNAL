@@ -792,6 +792,8 @@ h2 em {
   color: #4d5956;
   font-size: 17px;
   line-height: 1.8;
+  text-align: justify;
+  text-justify: inter-word;
 }
 .detail-copy h2,
 .detail-unavailable h2 {
