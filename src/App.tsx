@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 type IconName = "arrow" | "bookmark" | "check" | "chevron" | "clock" | "close" | "menu" | "search";
 
@@ -57,14 +57,76 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   );
 }
 
+type NewsArticle = {
+  id: number;
+  title: string;
+  url: string;
+  image_url: string | null;
+  source_name: string | null;
+  source_domain: string | null;
+  discovered_at: string | null;
+  category: { name: string; slug: string } | null;
+  short_summary: string | null;
+};
+
+type Story = {
+  id: number;
+  category: string;
+  title: string;
+  excerpt: string;
+  source: string;
+  time: string;
+  art: string;
+  url: string;
+};
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
+
 const topics = [
   "All stories",
   "Artificial Intelligence",
-  "Startups",
+  "Machine Learning",
   "Cybersecurity",
-  "Science",
-  "Future of Work",
+  "Technology",
+  "Research and Innovation",
 ];
+
+const topicSlugs: Record<string, string> = {
+  "Artificial Intelligence": "artificial-intelligence",
+  "Machine Learning": "machine-learning",
+  Cybersecurity: "cybersecurity",
+  Technology: "technology",
+  "Research and Innovation": "research-innovation",
+};
+
+const artForCategory: Record<string, string> = {
+  "Artificial Intelligence": "models",
+  "Machine Learning": "quantum",
+  Cybersecurity: "security",
+  Technology: "work",
+  "Research and Innovation": "climate",
+};
+
+function formatDiscoveryTime(value: string | null) {
+  if (!value) return "Recently discovered";
+  return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(
+    new Date(value),
+  );
+}
+
+function toStory(article: NewsArticle): Story {
+  const category = article.category?.name || "Technology";
+  return {
+    id: article.id,
+    category,
+    title: article.title,
+    excerpt: article.short_summary || "Detailed AI summary is not available yet.",
+    source: article.source_name || article.source_domain || "Unknown source",
+    time: formatDiscoveryTime(article.discovered_at),
+    art: artForCategory[category] || "security",
+    url: article.url,
+  };
+}
 
 const trending = [
   {
@@ -87,7 +149,7 @@ const trending = [
   },
 ];
 
-const stories = [
+const demoStories = [
   {
     id: 1,
     category: "Cybersecurity",
@@ -158,15 +220,43 @@ export default function App() {
   const [bookmarks, setBookmarks] = useState<number[]>([]);
   const [subscribed, setSubscribed] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [stories, setStories] = useState<Story[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [apiError, setApiError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ limit: "50" });
+    if (activeTopic !== "All stories") params.set("category", topicSlugs[activeTopic] || activeTopic);
+    if (query.trim()) params.set("search", query.trim());
+
+    setIsLoading(true);
+    setApiError("");
+    fetch(`${API_BASE_URL}/news?${params.toString()}`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`News API returned ${response.status}`);
+        return response.json();
+      })
+      .then((payload: { items: NewsArticle[] }) => setStories(payload.items.map(toStory)))
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setApiError("We couldn’t load the live news feed. Check that the backend is running.");
+      })
+      .finally(() => setIsLoading(false));
+
+    return () => controller.abort();
+  }, [activeTopic, query]);
 
   const filteredStories = useMemo(() => {
-    const matching = stories.filter((story) => {
-      const matchesTopic = activeTopic === "All stories" || story.category === activeTopic;
-      const searchable = `${story.title} ${story.excerpt} ${story.category}`.toLowerCase();
-      return matchesTopic && searchable.includes(query.toLowerCase());
-    });
-    return showAll ? matching : matching.slice(0, 3);
-  }, [activeTopic, query, showAll]);
+    return showAll ? stories : stories.slice(0, 3);
+  }, [showAll, stories]);
+
+  const liveTrending = stories.slice(0, 3).map((story, index) => ({
+    number: `0${index + 1}`,
+    title: story.title,
+    source: story.category,
+    time: story.time,
+  }));
 
   const subscribe = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -295,7 +385,7 @@ export default function App() {
             <p>What the world is reading</p>
           </div>
           <div className="trend-list">
-            {trending.map((item) => (
+            {liveTrending.map((item) => (
               <a href="#latest" className="trend-item" key={item.number}>
                 <span className="trend-number">{item.number}</span>
                 <div>
@@ -343,7 +433,15 @@ export default function App() {
           </div>
 
           <div className="story-grid">
-            {filteredStories.map((story, index) => (
+            {isLoading ? (
+              <div className="empty-state">
+                <p>Loading live intelligence…</p>
+              </div>
+            ) : apiError ? (
+              <div className="empty-state">
+                <p>{apiError}</p>
+              </div>
+            ) : filteredStories.map((story, index) => (
               <article className={`story-card ${index === 0 ? "featured" : ""}`} key={story.id}>
                 <div className={`story-art ${story.art}`}>
                   <span className="art-orbit orbit-one" />
