@@ -10,6 +10,14 @@ from app.schemas.article import ArticleDetail, ArticleListItem
 from app.schemas.category import CategoryRead
 
 router = APIRouter(prefix="/api", tags=["news"])
+ACTIVE_CATEGORY_SLUGS = (
+    "artificial-intelligence",
+    "computer-science",
+    "software-development",
+    "technology",
+    "companies-business",
+    "cybersecurity",
+)
 
 
 def article_item(article: Article) -> ArticleListItem:
@@ -91,7 +99,7 @@ def get_news(article_id: int, db: Session = Depends(get_db)) -> ArticleDetail:
 
 @router.get("/categories", response_model=list[CategoryRead])
 def list_categories(db: Session = Depends(get_db)) -> list[Category]:
-    return db.scalars(select(Category).order_by(Category.name)).all()
+    return db.scalars(select(Category).where(Category.slug.in_(ACTIVE_CATEGORY_SLUGS)).order_by(Category.name)).all()
 
 
 @router.get("/sources")

@@ -33,8 +33,8 @@ class GdeltTests(unittest.TestCase):
             client.close()
         self.assertEqual(len(articles), 1)
 
-    def test_category_falls_back_to_technology(self):
-        self.assertEqual(classify_article("A new factory opens"), "Technology")
+    def test_rejects_out_of_scope_headlines(self):
+        self.assertIsNone(classify_article("A new factory opens"))
         self.assertEqual(classify_article("OpenAI releases a new model"), "Artificial Intelligence")
 
 

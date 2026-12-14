@@ -14,13 +14,11 @@ logger = logging.getLogger(__name__)
 
 CATEGORIES = (
     ("Artificial Intelligence", "artificial-intelligence"),
-    ("Machine Learning", "machine-learning"),
-    ("Data Science", "data-science"),
-    ("Software Engineering", "software-engineering"),
+    ("Computer Science", "computer-science"),
+    ("Software and Development", "software-development"),
     ("Technology", "technology"),
-    ("Startups and Business", "startups-business"),
+    ("Companies and Business", "companies-business"),
     ("Cybersecurity", "cybersecurity"),
-    ("Research and Innovation", "research-innovation"),
 )
 
 
@@ -30,6 +28,7 @@ class IngestionResult:
     inserted: int
     duplicates: int
     invalid: int
+    irrelevant: int
 
 
 def seed_categories(db: Session) -> dict[str, Category]:
@@ -53,10 +52,13 @@ def get_or_create_source(db: Session, domain: str) -> Source:
     return source
 
 
-def persist_article(db: Session, item: GdeltArticle, categories: dict[str, Category]) -> bool:
+def persist_article(db: Session, item: GdeltArticle, categories: dict[str, Category]) -> str:
     if db.scalar(select(Article.id).where(Article.normalized_url == item.normalized_url)):
-        return False
-    category = categories[classify_article(item.title, item.source_domain)]
+        return "duplicate"
+    category_name = classify_article(item.title, item.source_domain)
+    if category_name is None:
+        return "irrelevant"
+    category = categories[category_name]
     source = get_or_create_source(db, item.source_domain)
     db.add(Article(
         title=item.title,
@@ -71,17 +73,20 @@ def persist_article(db: Session, item: GdeltArticle, categories: dict[str, Categ
         category=category,
         source=source,
     ))
-    return True
+    return "inserted"
 
 
 def ingest_query(db: Session, client: GdeltClient, query: str) -> IngestionResult:
     items = client.fetch(query)
     categories = seed_categories(db)
-    inserted = duplicates = 0
+    inserted = duplicates = irrelevant = 0
     for item in items:
-        if persist_article(db, item, categories):
+        result = persist_article(db, item, categories)
+        if result == "inserted":
             inserted += 1
-        else:
+        elif result == "duplicate":
             duplicates += 1
+        else:
+            irrelevant += 1
     db.commit()
-    return IngestionResult(fetched=len(items), inserted=inserted, duplicates=duplicates, invalid=0)
+    return IngestionResult(fetched=len(items), inserted=inserted, duplicates=duplicates, invalid=0, irrelevant=irrelevant)

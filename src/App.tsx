@@ -96,26 +96,29 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000
 const topics = [
   "All stories",
   "Artificial Intelligence",
-  "Machine Learning",
+  "Computer Science",
+  "Software and Development",
   "Cybersecurity",
   "Technology",
-  "Research and Innovation",
+  "Companies and Business",
 ];
 
 const topicSlugs: Record<string, string> = {
   "Artificial Intelligence": "artificial-intelligence",
-  "Machine Learning": "machine-learning",
+  "Computer Science": "computer-science",
+  "Software and Development": "software-development",
   Cybersecurity: "cybersecurity",
   Technology: "technology",
-  "Research and Innovation": "research-innovation",
+  "Companies and Business": "companies-business",
 };
 
 const artForCategory: Record<string, string> = {
   "Artificial Intelligence": "models",
-  "Machine Learning": "quantum",
+  "Computer Science": "quantum",
+  "Software and Development": "models",
   Cybersecurity: "security",
   Technology: "work",
-  "Research and Innovation": "climate",
+  "Companies and Business": "climate",
 };
 
 function formatDiscoveryTime(value: string | null) {
@@ -428,7 +431,7 @@ export default function App() {
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search technology, AI, science..."
+              placeholder="Search AI, software, companies..."
               aria-label="Search stories"
             />
             <span>ESC</span>
