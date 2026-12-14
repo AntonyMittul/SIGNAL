@@ -95,7 +95,10 @@ class GdeltClient:
         self.max_records = min(max_records, 250)
         self.timespan = timespan
         self.request_interval = max(request_interval, 0)
-        self.client = client or httpx.Client(timeout=20.0)
+        self.client = client or httpx.Client(
+            timeout=20.0,
+            headers={"User-Agent": "SIGNAL portfolio news reader/0.1"},
+        )
 
     def fetch(self, query: str) -> list[GdeltArticle]:
         params = {
@@ -109,7 +112,7 @@ class GdeltClient:
         last_error: Exception | None = None
         for attempt in range(3):
             if attempt:
-                time.sleep(min(2**attempt, 8))
+                time.sleep(max(self.request_interval, 5.0) * (2 ** (attempt - 1)))
             try:
                 response = self.client.get(self.endpoint, params=params)
                 if response.status_code == 429 or response.status_code >= 500:
