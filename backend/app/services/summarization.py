@@ -17,6 +17,7 @@ class GeminiSummarizer:
 
         prompt = f"""You are summarizing a technology news article for SIGNAL.
 Use only the supplied source text. Do not invent facts, quotes, dates, statistics, or implications.
+Return entities as a simple list of important companies, people, products, and technologies.
 Return valid JSON matching the requested schema.
 
 Article title: {title}

@@ -4,7 +4,7 @@ import argparse
 import logging
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
@@ -24,12 +24,14 @@ def main() -> None:
     summarizer = GeminiSummarizer(settings.gemini_api_key, settings.gemini_model) if settings.gemini_api_key else None
 
     with SessionLocal() as db:
-        articles = db.scalars(
-            select(Article)
-            .where(Article.content_status.in_(["pending", "unavailable", "insufficient_content", "robots_disallowed"]))
-            .order_by(Article.discovered_at.desc())
-            .limit(max(args.limit, 1))
-        ).all()
+        content_pending = Article.content_status.in_(["pending", "unavailable", "insufficient_content", "robots_disallowed"])
+        if summarizer:
+            selection = select(Article).outerjoin(ArticleSummary).where(
+                or_(content_pending, ArticleSummary.id.is_(None), ArticleSummary.summary_status.in_(["pending", "failed"]))
+            )
+        else:
+            selection = select(Article).where(content_pending)
+        articles = db.scalars(selection.order_by(Article.discovered_at.desc()).limit(max(args.limit, 1))).all()
         for article in articles:
             result = acquire_content(article.url)
             article.content_status = result.status
@@ -49,8 +51,8 @@ def main() -> None:
                         summary.model_name = settings.gemini_model
                         summary.generated_at = datetime.now(timezone.utc)
                         db.add(summary)
-                    except Exception:
-                        logger.exception("Gemini enrichment failed for article %s", article.id)
+                    except Exception as exc:
+                        logger.error("Gemini enrichment failed for article %s: %s", article.id, exc)
                         summary = article.summary or ArticleSummary(article_id=article.id)
                         summary.summary_status = "failed"
                         db.add(summary)
