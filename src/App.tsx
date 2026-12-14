@@ -76,6 +76,7 @@ type NewsArticleDetail = NewsArticle & {
   detailed_summary: string | null;
   key_points: string[] | null;
   why_it_matters: string | null;
+  entities: string[] | null;
   summary_status: string;
 };
 
@@ -139,6 +140,23 @@ function generatedVisualStyle(title: string): CSSProperties {
   } as CSSProperties;
 }
 
+function RichText({ text, terms = [] }: { text: string; terms?: string[] }) {
+  const emphasis = terms.filter((term) => term.trim().length > 2).sort((a, b) => b.length - a.length);
+  const pattern = emphasis.length ? new RegExp(`(${emphasis.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi") : null;
+  return (
+    <>
+      {text.split(/\n\s*\n/).map((paragraph, index) => (
+        <p key={`${paragraph}-${index}`}>
+          {paragraph.split(pattern || /(?!)/g).map((part, partIndex) => {
+            const isTerm = emphasis.some((term) => term.toLocaleLowerCase() === part.toLocaleLowerCase());
+            return isTerm ? <strong key={`${part}-${partIndex}`}>{part}</strong> : part;
+          })}
+        </p>
+      ))}
+    </>
+  );
+}
+
 function toStory(article: NewsArticle): Story {
   const category = article.category?.name || "Technology";
   return {
@@ -177,6 +195,7 @@ function ArticleDetailView({
     );
   }
   const category = article.category?.name || "Technology";
+  const emphasisTerms = [category, ...(article.entities || [])];
   return (
     <section className="article-detail">
       <button className="detail-back" onClick={onBack}>← Back to stories</button>
@@ -189,14 +208,14 @@ function ArticleDetailView({
       {article.summary_status === "completed" && article.detailed_summary ? (
         <div className="detail-copy">
           <h2>Summary</h2>
-          <p>{article.detailed_summary}</p>
+          <RichText text={article.detailed_summary} terms={emphasisTerms} />
           {article.key_points?.length ? <>
             <h2>Key takeaways</h2>
-            <ul>{article.key_points.map((point) => <li key={point}>{point}</li>)}</ul>
+            <ul>{article.key_points.map((point) => <li key={point}><RichText text={point} terms={emphasisTerms} /></li>)}</ul>
           </> : null}
           {article.why_it_matters ? <>
             <h2>Why it matters</h2>
-            <p>{article.why_it_matters}</p>
+            <RichText text={article.why_it_matters} terms={emphasisTerms} />
           </> : null}
         </div>
       ) : (
@@ -206,7 +225,7 @@ function ArticleDetailView({
         </div>
       )}
       <a className="primary-button detail-source-link" href={article.url} target="_blank" rel="noopener noreferrer">
-        Read original article <Icon name="arrow" />
+        Read Article <Icon name="arrow" />
       </a>
     </section>
   );

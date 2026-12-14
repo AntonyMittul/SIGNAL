@@ -27,4 +27,5 @@ class ArticleDetail(ArticleListItem):
     detailed_summary: str | None = None
     key_points: list[str] | None = None
     why_it_matters: str | None = None
+    entities: list[str] | None = None
     summary_status: str = "pending"

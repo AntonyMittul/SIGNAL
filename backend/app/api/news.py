@@ -44,6 +44,7 @@ def article_detail(article: Article) -> ArticleDetail:
         detailed_summary=article.summary.detailed_summary if article.summary else None,
         key_points=article.summary.key_points if article.summary else None,
         why_it_matters=article.summary.why_it_matters if article.summary else None,
+        entities=article.summary.entities if article.summary else None,
         summary_status=article.summary.summary_status if article.summary else "pending",
     )
 

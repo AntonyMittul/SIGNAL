@@ -18,6 +18,10 @@ class GeminiSummarizer:
 
         prompt = f"""You are summarizing a technology news article for SIGNAL.
 Use only the supplied source text. Do not invent facts, quotes, dates, statistics, or implications.
+Write a concise, readable summary. The detailed summary should be 2–4 short paragraphs.
+Key points should be 3–6 distinct, concise facts with no numbering.
+Why it matters should be one clear paragraph explaining the significance for developers, companies, researchers, or users when relevant.
+Use Markdown **bold** around a few important names, technologies, products, companies, or figures.
 Return entities as a simple list of important companies, people, products, and technologies.
 Return valid JSON matching the requested schema.
 

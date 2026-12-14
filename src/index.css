@@ -732,7 +732,9 @@ h2 em {
 
 .article-detail {
   min-height: 720px;
-  padding: 105px clamp(24px, 12vw, 190px) 130px;
+  width: min(100%, 1500px);
+  margin: 0 auto;
+  padding: 105px clamp(24px, 6vw, 96px) 130px;
   background: var(--paper);
 }
 .loading-detail {
@@ -750,7 +752,9 @@ h2 em {
   font-weight: 600;
 }
 .article-detail h1 {
-  max-width: 940px;
+  max-width: 1240px;
+  margin-left: auto;
+  margin-right: auto;
   margin-top: 25px;
   font: 500 clamp(42px, 6vw, 78px)/1.03 "Manrope", sans-serif;
   letter-spacing: -0.06em;
@@ -767,6 +771,16 @@ h2 em {
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
+.article-detail > .eyebrow,
+.article-detail > .detail-back,
+.article-detail > .detail-meta,
+.article-detail > .detail-copy,
+.article-detail > .detail-unavailable,
+.article-detail > .detail-source-link {
+  width: min(100%, 1240px);
+  margin-left: auto;
+  margin-right: auto;
+}
 .detail-meta span:last-child {
   display: inline-flex;
   align-items: center;
@@ -774,7 +788,6 @@ h2 em {
 }
 .detail-copy,
 .detail-unavailable {
-  max-width: 760px;
   margin-top: 55px;
   color: #4d5956;
   font-size: 17px;
@@ -791,7 +804,19 @@ h2 em {
   margin-top: 0;
 }
 .detail-copy ul {
-  padding-left: 22px;
+  margin: 15px 0 0;
+  padding-left: 28px;
+  list-style: disc;
+}
+.detail-copy li {
+  padding-left: 8px;
+}
+.detail-copy li p {
+  margin: 0;
+}
+.detail-copy strong {
+  color: #17221f;
+  font-weight: 700;
 }
 .detail-copy li + li {
   margin-top: 8px;
