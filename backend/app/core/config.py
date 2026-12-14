@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_name: str = "SIGNAL API"
-    database_url: str = "postgresql+psycopg://signal:signal@localhost:5432/signal"
+    database_url: str = "sqlite:///./signal.db"
     frontend_origin: str = "http://localhost:5173"
     gdelt_api_url: str = "https://api.gdeltproject.org/api/v2/doc/doc"
     gdelt_max_records: int = 50
