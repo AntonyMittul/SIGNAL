@@ -23,6 +23,7 @@ class ArticleDetail(ArticleListItem):
     published_at: datetime | None = None
     language: str | None = None
     source_country: str | None = None
+    content_status: str = "pending"
     detailed_summary: str | None = None
     key_points: list[str] | None = None
     why_it_matters: str | None = None

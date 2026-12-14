@@ -32,6 +32,7 @@ def article_detail(article: Article) -> ArticleDetail:
         published_at=article.published_at,
         language=article.language,
         source_country=article.source_country,
+        content_status=article.content_status,
         detailed_summary=article.summary.detailed_summary if article.summary else None,
         key_points=article.summary.key_points if article.summary else None,
         why_it_matters=article.summary.why_it_matters if article.summary else None,

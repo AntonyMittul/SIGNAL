@@ -38,3 +38,26 @@ python -m app.cli
 The ingestion command uses one combined GDELT query, validates article URLs, removes common tracking parameters, keeps GDELT's `seendate` as `discovered_at`, assigns a category, and skips duplicate normalized URLs. GDELT does not require an API key.
 
 PostgreSQL can be used later by changing `DATABASE_URL`; the SQLAlchemy and Alembic layers remain portable.
+
+## Article enrichment
+
+Apply the content-acquisition migration:
+
+```bash
+alembic upgrade head
+```
+
+Run the enrichment worker manually. It respects publisher `robots.txt`, extracts readable article text where available, and records unavailable or restricted content without fabricating a summary:
+
+```bash
+python -m app.enrich --limit 10
+```
+
+To enable Gemini summaries, add your own key to `backend/.env`:
+
+```env
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_MODEL=gemini-2.5-flash
+```
+
+The key stays server-side and is never exposed to the frontend. Without a key, content acquisition still runs and summaries remain pending.
