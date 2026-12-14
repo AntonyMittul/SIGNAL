@@ -69,6 +69,16 @@ type NewsArticle = {
   short_summary: string | null;
 };
 
+type NewsArticleDetail = NewsArticle & {
+  published_at: string | null;
+  language: string | null;
+  source_country: string | null;
+  detailed_summary: string | null;
+  key_points: string[] | null;
+  why_it_matters: string | null;
+  summary_status: string;
+};
+
 type Story = {
   id: number;
   category: string;
@@ -126,6 +136,64 @@ function toStory(article: NewsArticle): Story {
     art: artForCategory[category] || "security",
     url: article.url,
   };
+}
+
+function ArticleDetailView({
+  article,
+  isLoading,
+  error,
+  onBack,
+}: {
+  article: NewsArticleDetail | null;
+  isLoading: boolean;
+  error: string;
+  onBack: () => void;
+}) {
+  if (isLoading) {
+    return <section className="article-detail loading-detail">Loading article intelligence…</section>;
+  }
+  if (error || !article) {
+    return (
+      <section className="article-detail loading-detail">
+        <p>{error || "Article not found."}</p>
+        <button className="detail-back" onClick={onBack}>Back to stories</button>
+      </section>
+    );
+  }
+  const category = article.category?.name || "Technology";
+  return (
+    <section className="article-detail">
+      <button className="detail-back" onClick={onBack}>← Back to stories</button>
+      <p className="eyebrow dark"><span /> {category}</p>
+      <h1>{article.title}</h1>
+      <div className="detail-meta">
+        <span>{article.source_name || article.source_domain || "Unknown source"}</span>
+        <span><Icon name="clock" size={14} /> Discovered {formatDiscoveryTime(article.discovered_at)}</span>
+      </div>
+      {article.summary_status === "completed" && article.detailed_summary ? (
+        <div className="detail-copy">
+          <h2>Summary</h2>
+          <p>{article.detailed_summary}</p>
+          {article.key_points?.length ? <>
+            <h2>Key takeaways</h2>
+            <ul>{article.key_points.map((point) => <li key={point}>{point}</li>)}</ul>
+          </> : null}
+          {article.why_it_matters ? <>
+            <h2>Why it matters</h2>
+            <p>{article.why_it_matters}</p>
+          </> : null}
+        </div>
+      ) : (
+        <div className="detail-unavailable">
+          <h2>Summary coming soon</h2>
+          <p>This article has been collected, but an AI summary is not available yet.</p>
+        </div>
+      )}
+      <a className="primary-button detail-source-link" href={article.url} target="_blank" rel="noopener noreferrer">
+        Read original article <Icon name="arrow" />
+      </a>
+    </section>
+  );
 }
 
 const trending = [
@@ -223,6 +291,10 @@ export default function App() {
   const [stories, setStories] = useState<Story[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState("");
+  const [selectedArticleId, setSelectedArticleId] = useState<number | null>(null);
+  const [selectedArticle, setSelectedArticle] = useState<NewsArticleDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -247,6 +319,27 @@ export default function App() {
     return () => controller.abort();
   }, [activeTopic, query]);
 
+  useEffect(() => {
+    if (selectedArticleId === null) return;
+    const controller = new AbortController();
+    setDetailLoading(true);
+    setDetailError("");
+    setSelectedArticle(null);
+    fetch(`${API_BASE_URL}/news/${selectedArticleId}`, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Article could not be loaded");
+        return response.json();
+      })
+      .then((payload: NewsArticleDetail) => setSelectedArticle(payload))
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setDetailError("We couldn’t load this article.");
+      })
+      .finally(() => setDetailLoading(false));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return () => controller.abort();
+  }, [selectedArticleId]);
+
   const filteredStories = useMemo(() => {
     return showAll ? stories : stories.slice(0, 3);
   }, [showAll, stories]);
@@ -268,6 +361,8 @@ export default function App() {
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
     );
   };
+
+  const openArticle = (id: number) => setSelectedArticleId(id);
 
   return (
     <div className="site-shell">
@@ -346,6 +441,14 @@ export default function App() {
       </header>
 
       <main>
+        {selectedArticleId !== null ? (
+          <ArticleDetailView
+            article={selectedArticle}
+            isLoading={detailLoading}
+            error={detailError}
+            onBack={() => setSelectedArticleId(null)}
+          />
+        ) : <>
         <section className="hero">
           <img
             src="/assets/ai-world-hero.png"
@@ -442,7 +545,14 @@ export default function App() {
                 <p>{apiError}</p>
               </div>
             ) : filteredStories.map((story, index) => (
-              <article className={`story-card ${index === 0 ? "featured" : ""}`} key={story.id}>
+              <article
+                className={`story-card ${index === 0 ? "featured" : ""}`}
+                key={story.id}
+                onClick={() => openArticle(story.id)}
+                onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") openArticle(story.id); }}
+                role="button"
+                tabIndex={0}
+              >
                 <div className={`story-art ${story.art}`}>
                   <span className="art-orbit orbit-one" />
                   <span className="art-orbit orbit-two" />
@@ -454,7 +564,7 @@ export default function App() {
                     <span>{story.category}</span>
                     <button
                       className={bookmarks.includes(story.id) ? "saved" : ""}
-                      onClick={() => toggleBookmark(story.id)}
+                      onClick={(event) => { event.stopPropagation(); toggleBookmark(story.id); }}
                       aria-label={
                         bookmarks.includes(story.id) ? "Remove bookmark" : "Bookmark story"
                       }
@@ -535,6 +645,7 @@ export default function App() {
             </form>
           )}
         </section>
+        </>}
       </main>
 
       <footer id="about">
