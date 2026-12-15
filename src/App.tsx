@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
 
 type IconName = "appearance" | "arrow" | "bookmark" | "check" | "chevron" | "clock" | "close" | "menu" | "search";
 
@@ -97,6 +97,8 @@ type Story = {
   url: string;
   imageUrl: string | null;
 };
+
+type AuthUser = { email: string; name: string; provider: "email" | "google" };
 
 function readSavedIds(): number[] {
   try {
@@ -322,6 +324,72 @@ function AboutModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+function AuthModal({ mode, onClose, onSuccess }: { mode: "sign-in" | "sign-up"; onClose: () => void; onSuccess: (user: AuthUser) => void }) {
+  const [authMode, setAuthMode] = useState(mode);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const googleSignIn = () => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+    const googleApi = (window as Window & { google?: any }).google;
+    if (!clientId || !googleApi?.accounts?.id) {
+      setError("Google sign-in needs a Google client ID in the environment configuration.");
+      return;
+    }
+    googleApi.accounts.id.initialize({
+      client_id: clientId,
+      callback: (response: { credential: string }) => {
+        try {
+          const payload = JSON.parse(atob(response.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+          onSuccess({ email: payload.email, name: payload.name || payload.email.split("@")[0], provider: "google" });
+        } catch {
+          setError("Google sign-in could not be completed. Please try again.");
+        }
+      },
+    });
+    googleApi.accounts.id.prompt();
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!email.trim() || !password.trim()) {
+      setError("Enter your email address and password to continue.");
+      return;
+    }
+    const normalizedEmail = email.trim().toLowerCase();
+    const users = JSON.parse(window.localStorage.getItem("signal:accounts") || "{}");
+    if (authMode === "sign-in" && users[normalizedEmail] && users[normalizedEmail] !== password) {
+      setError("That password does not match this account.");
+      return;
+    }
+    users[normalizedEmail] = password;
+    window.localStorage.setItem("signal:accounts", JSON.stringify(users));
+    onSuccess({ email: normalizedEmail, name: normalizedEmail.split("@")[0], provider: "email" });
+  };
+
+  return (
+    <div className="modal-backdrop" role="presentation" onClick={onClose}>
+      <section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" onClick={(event) => event.stopPropagation()}>
+        <button className="modal-close" onClick={onClose} aria-label="Close sign in dialog"><Icon name="close" size={20} /></button>
+        <p className="eyebrow dark"><span /> SIGNAL account</p>
+        <h2 id="auth-title">Keep the signal <em>close.</em></h2>
+        <p className="auth-intro">Sign in to save stories and return to them whenever you need.</p>
+        <form onSubmit={submit} className="auth-form">
+          <label htmlFor="auth-email">Email address</label>
+          <input id="auth-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" required />
+          <label htmlFor="auth-password">Password</label>
+          <input id="auth-password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Your password" autoComplete={authMode === "sign-in" ? "current-password" : "new-password"} required />
+          {error && <p className="auth-error">{error}</p>}
+          <button className="auth-submit" type="submit">{authMode === "sign-in" ? "Sign in" : "Create account"}<Icon name="arrow" size={16} /></button>
+        </form>
+        <div className="auth-divider"><span>or</span></div>
+        <button className="google-button" type="button" onClick={googleSignIn}><span className="google-g">G</span> Continue with Google</button>
+        <p className="auth-switch">{authMode === "sign-in" ? "New to SIGNAL?" : "Already have an account?"} <button type="button" onClick={() => { setAuthMode(authMode === "sign-in" ? "sign-up" : "sign-in"); setError(""); }}>{authMode === "sign-in" ? "Create an account" : "Sign in"}</button></p>
+      </section>
+    </div>
+  );
+}
+
 const trending = [
   {
     number: "01",
@@ -417,6 +485,11 @@ export default function App() {
   const [bookmarks, setBookmarks] = useState<number[]>(readSavedIds);
   const [savedView, setSavedView] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"sign-in" | "sign-up">("sign-in");
+  const [user, setUser] = useState<AuthUser | null>(() => {
+    try { return JSON.parse(window.localStorage.getItem("signal:user") || "null"); } catch { return null; }
+  });
   const [appearance, setAppearance] = useState<"default" | "light" | "dark">(() => {
     const saved = window.localStorage.getItem("signal:appearance");
     return saved === "light" || saved === "dark" ? saved : "default";
@@ -432,8 +505,17 @@ export default function App() {
   const [detailError, setDetailError] = useState("");
 
   useEffect(() => {
-    window.localStorage.setItem("signal:saved-stories", JSON.stringify({ ids: bookmarks, stories: savedStories }));
+    if (user) window.localStorage.setItem(`signal:saved-stories:${user.email}`, JSON.stringify({ ids: bookmarks, stories: savedStories }));
   }, [bookmarks, savedStories]);
+
+  useEffect(() => {
+    if (!user) { setSavedStories([]); setBookmarks([]); return; }
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(`signal:saved-stories:${user.email}`) || "null");
+      setSavedStories(Array.isArray(saved?.stories) ? saved.stories : []);
+      setBookmarks(Array.isArray(saved?.ids) ? saved.ids : []);
+    } catch { setSavedStories([]); setBookmarks([]); }
+  }, [user]);
 
   useEffect(() => {
     window.localStorage.setItem("signal:appearance", appearance);
@@ -501,6 +583,11 @@ export default function App() {
   }));
 
   const toggleBookmark = (id: number) => {
+    if (!user) {
+      setAuthMode("sign-in");
+      setAuthOpen(true);
+      return;
+    }
     const isSaved = bookmarks.includes(id);
     setBookmarks((current) => isSaved ? current.filter((item) => item !== id) : [...current, id]);
     if (isSaved) {
@@ -513,6 +600,11 @@ export default function App() {
 
   const openArticle = (id: number) => setSelectedArticleId(id);
   const openSaved = () => {
+    if (!user) {
+      setAuthMode("sign-in");
+      setAuthOpen(true);
+      return;
+    }
     setSelectedArticleId(null);
     setSavedView(true);
     setActiveTopic("All stories");
@@ -523,6 +615,16 @@ export default function App() {
     event.preventDefault();
     setAboutOpen(true);
     setMenuOpen(false);
+  };
+  const completeAuth = (nextUser: AuthUser) => {
+    setUser(nextUser);
+    window.localStorage.setItem("signal:user", JSON.stringify(nextUser));
+    setAuthOpen(false);
+  };
+  const signOut = () => {
+    setUser(null);
+    window.localStorage.removeItem("signal:user");
+    setSavedView(false);
   };
 
   return (
@@ -547,6 +649,7 @@ export default function App() {
           <a href="#topics">Topics</a>
           <a href="#about" onClick={openAbout}>About</a>
           <a className={savedView ? "active" : ""} href="#saved" onClick={(event) => { event.preventDefault(); openSaved(); }}>Saved</a>
+          {user ? <button className="sign-in-link" onClick={signOut}>Sign out</button> : <button className="sign-in-link" onClick={() => { setAuthMode("sign-in"); setAuthOpen(true); }}>Sign in</button>}
         </nav>
 
         <div className="header-actions">
@@ -585,6 +688,7 @@ export default function App() {
               About
             </a>
             <a href="#saved" onClick={() => { setMenuOpen(false); openSaved(); }}>Saved</a>
+            <button onClick={() => { setMenuOpen(false); user ? signOut() : (setAuthMode("sign-in"), setAuthOpen(true)); }}>{user ? "Sign out" : "Sign in"}</button>
           </nav>
         )}
       </header>
@@ -799,6 +903,7 @@ export default function App() {
         <small>© 2025 Signal Intelligence</small>
       </footer>
       {aboutOpen && <AboutModal onClose={() => setAboutOpen(false)} />}
+      {authOpen && <AuthModal mode={authMode} onClose={() => setAuthOpen(false)} onSuccess={completeAuth} />}
     </div>
   );
 }
