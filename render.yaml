@@ -1,0 +1,54 @@
+databases:
+  - name: signal-db
+    plan: free
+    databaseName: signal
+    user: signal
+
+services:
+  - type: web
+    name: signal-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: signal-db
+          property: connectionString
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: AUTH_TOKEN_HOURS
+        value: "168"
+      - key: INGESTION_ON_STARTUP
+        value: "false"
+
+  - type: cron
+    name: signal-refresh
+    runtime: python
+    rootDir: backend
+    plan: free
+    schedule: "0 */3 * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && python -m app.cli && python -m app.enrich --limit 50
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: signal-db
+          property: connectionString
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash

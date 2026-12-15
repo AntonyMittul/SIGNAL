@@ -43,6 +43,10 @@ The API also starts a background refresh on startup and repeats it every three h
 
 Authentication uses the SQLite database for users and per-user saved stories. Run `alembic upgrade head` after pulling the project, then set `AUTH_SECRET` to a long random value and `GOOGLE_CLIENT_ID` to the same web client ID used by the frontend. Set `VITE_GOOGLE_CLIENT_ID` in the frontend environment. Passwords are hashed on the server and Google credentials are verified server-side before a session is issued.
 
+## Deployment
+
+The repository includes `vercel.json` for the Vite frontend and `render.yaml` for the API, Render Postgres database, and three-hour refresh cron job. Create the Render Blueprint first, then set `FRONTEND_ORIGIN` to the deployed Vercel URL and configure `GOOGLE_CLIENT_ID` and `GEMINI_API_KEY` in Render. In Vercel, set `VITE_API_BASE_URL` to the Render API URL plus `/api` and set `VITE_GOOGLE_CLIENT_ID` to the Google web client ID. Add the Vercel production origin to Google’s Authorized JavaScript origins.
+
 PostgreSQL can be used later by changing `DATABASE_URL`; the SQLAlchemy and Alembic layers remain portable.
 
 ## Article enrichment
