@@ -231,7 +231,7 @@ function ArticleDetailView({
         <span>{article.source_name || article.source_domain || "Unknown source"}</span>
         <span><Icon name="clock" size={14} /> Discovered {formatDiscoveryTime(article.discovered_at)}</span>
       </div>
-      {article.summary_status === "completed" && article.detailed_summary ? (
+      {article.detailed_summary ? (
         <div className="detail-copy">
           <h2>Summary</h2>
           <RichText text={article.detailed_summary} terms={emphasisTerms} />
