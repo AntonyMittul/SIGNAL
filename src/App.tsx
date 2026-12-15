@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
-type IconName = "arrow" | "bookmark" | "check" | "chevron" | "clock" | "close" | "menu" | "search";
+type IconName = "appearance" | "arrow" | "bookmark" | "check" | "chevron" | "clock" | "close" | "menu" | "search";
 
 function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   const paths: Record<IconName, React.ReactNode> = {
+    appearance: (
+      <>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42" />
+      </>
+    ),
     arrow: (
       <>
         <path d="M5 12h14" />
@@ -91,6 +97,26 @@ type Story = {
   url: string;
   imageUrl: string | null;
 };
+
+function readSavedIds(): number[] {
+  try {
+    const value = JSON.parse(window.localStorage.getItem("signal:saved-stories") || "null");
+    if (Array.isArray(value)) return value.filter((item): item is number => typeof item === "number");
+    return Array.isArray(value?.ids) ? value.ids.filter((item: unknown): item is number => typeof item === "number") : [];
+  } catch {
+    return [];
+  }
+}
+
+function readSavedStoryCards(): Story[] {
+  try {
+    const value = JSON.parse(window.localStorage.getItem("signal:saved-stories") || "null");
+    if (Array.isArray(value)) return value.filter((item): item is Story => Boolean(item && typeof item === "object" && "title" in item));
+    return Array.isArray(value?.stories) ? value.stories : [];
+  } catch {
+    return [];
+  }
+}
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
 
@@ -233,13 +259,11 @@ function ArticleDetailView({
 
 function SavedStoriesView({
   stories,
-  bookmarks,
   onOpen,
   onToggleBookmark,
   onBack,
 }: {
   stories: Story[];
-  bookmarks: number[];
   onOpen: (id: number) => void;
   onToggleBookmark: (id: number) => void;
   onBack: () => void;
@@ -387,9 +411,17 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [bookmarks, setBookmarks] = useState<number[]>([]);
+  const [savedStories, setSavedStories] = useState<Story[]>(() => {
+    return readSavedStoryCards();
+  });
+  const [bookmarks, setBookmarks] = useState<number[]>(readSavedIds);
   const [savedView, setSavedView] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [appearance, setAppearance] = useState<"default" | "light" | "dark">(() => {
+    const saved = window.localStorage.getItem("signal:appearance");
+    return saved === "light" || saved === "dark" ? saved : "default";
+  });
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [stories, setStories] = useState<Story[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -400,17 +432,17 @@ export default function App() {
   const [detailError, setDetailError] = useState("");
 
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("signal:saved-stories");
-      if (saved) setBookmarks(JSON.parse(saved));
-    } catch {
-      // Ignore unavailable or malformed browser storage.
-    }
-  }, []);
+    window.localStorage.setItem("signal:saved-stories", JSON.stringify({ ids: bookmarks, stories: savedStories }));
+  }, [bookmarks, savedStories]);
 
   useEffect(() => {
-    window.localStorage.setItem("signal:saved-stories", JSON.stringify(bookmarks));
-  }, [bookmarks]);
+    window.localStorage.setItem("signal:appearance", appearance);
+  }, [appearance]);
+
+  useEffect(() => {
+    const missingStories = stories.filter((story) => bookmarks.includes(story.id) && !savedStories.some((saved) => saved.id === story.id));
+    if (missingStories.length) setSavedStories((current) => [...current, ...missingStories]);
+  }, [bookmarks, savedStories, stories]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -457,9 +489,9 @@ export default function App() {
   }, [selectedArticleId]);
 
   const filteredStories = useMemo(() => {
-    const visible = savedView ? stories.filter((story) => bookmarks.includes(story.id)) : stories;
+    const visible = savedView ? savedStories : stories;
     return showAll || savedView ? visible : visible.slice(0, 3);
-  }, [bookmarks, savedView, showAll, stories]);
+  }, [savedStories, savedView, showAll, stories]);
 
   const liveTrending = stories.slice(0, 3).map((story, index) => ({
     number: `0${index + 1}`,
@@ -469,9 +501,14 @@ export default function App() {
   }));
 
   const toggleBookmark = (id: number) => {
-    setBookmarks((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    );
+    const isSaved = bookmarks.includes(id);
+    setBookmarks((current) => isSaved ? current.filter((item) => item !== id) : [...current, id]);
+    if (isSaved) {
+      setSavedStories((current) => current.filter((story) => story.id !== id));
+    } else {
+      const story = stories.find((item) => item.id === id);
+      if (story) setSavedStories((current) => current.some((item) => item.id === id) ? current : [...current, story]);
+    }
   };
 
   const openArticle = (id: number) => setSelectedArticleId(id);
@@ -489,7 +526,7 @@ export default function App() {
   };
 
   return (
-    <div className="site-shell">
+    <div className={`site-shell theme-${appearance}`}>
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
 
@@ -513,6 +550,20 @@ export default function App() {
         </nav>
 
         <div className="header-actions">
+          <div className="appearance-control">
+            <button className="appearance-button" onClick={() => setAppearanceOpen(!appearanceOpen)} aria-label="Change appearance" aria-expanded={appearanceOpen}>
+              <Icon name="appearance" size={18} />
+            </button>
+            {appearanceOpen && (
+              <div className="appearance-menu" role="menu" aria-label="Appearance options">
+                {(["light", "dark", "default"] as const).map((mode) => (
+                  <button key={mode} className={appearance === mode ? "active" : ""} onClick={() => { setAppearance(mode); setAppearanceOpen(false); }} role="menuitemradio" aria-checked={appearance === mode}>
+                    <span className={`appearance-swatch ${mode}`} /> {mode[0].toUpperCase() + mode.slice(1)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             className="menu-button"
             onClick={() => setMenuOpen(!menuOpen)}
@@ -547,7 +598,7 @@ export default function App() {
             onBack={() => setSelectedArticleId(null)}
           />
         ) : savedView ? (
-          <SavedStoriesView stories={filteredStories} bookmarks={bookmarks} onOpen={openArticle} onToggleBookmark={toggleBookmark} onBack={openLatest} />
+          <SavedStoriesView stories={filteredStories} onOpen={openArticle} onToggleBookmark={toggleBookmark} onBack={openLatest} />
         ) : <>
         <section className="hero">
           <img
