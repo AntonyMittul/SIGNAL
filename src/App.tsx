@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 
 type IconName = "arrow" | "bookmark" | "check" | "chevron" | "clock" | "close" | "menu" | "search";
 
@@ -231,6 +231,53 @@ function ArticleDetailView({
   );
 }
 
+function SavedStoriesView({
+  stories,
+  bookmarks,
+  onOpen,
+  onToggleBookmark,
+  onBack,
+}: {
+  stories: Story[];
+  bookmarks: number[];
+  onOpen: (id: number) => void;
+  onToggleBookmark: (id: number) => void;
+  onBack: () => void;
+}) {
+  return (
+    <section className="latest-section saved-section" id="saved">
+      <button className="detail-back" onClick={onBack}>← Back to latest</button>
+      <div className="section-heading">
+        <div>
+          <p className="eyebrow dark"><span /> Your reading list</p>
+          <h2>Saved <em>stories</em></h2>
+        </div>
+        <p>Articles you saved for later, kept in this browser.</p>
+      </div>
+      {stories.length ? (
+        <div className="story-grid">
+          {stories.map((story) => (
+            <article className="story-card" key={story.id} onClick={() => onOpen(story.id)} role="button" tabIndex={0}>
+              <div className={`story-art ${story.imageUrl ? "has-image" : "generated"} ${story.art}`} style={story.imageUrl ? undefined : generatedVisualStyle(story.title)}>
+                {story.imageUrl ? <img src={story.imageUrl} alt="" loading="lazy" /> : null}
+                <span className="art-orbit orbit-one" /><span className="art-orbit orbit-two" /><span className="art-core" /><div className="art-grid" />
+              </div>
+              <div className="story-body">
+                <div className="story-meta"><span>{story.category}</span><button className="saved" onClick={(event) => { event.stopPropagation(); onToggleBookmark(story.id); }} aria-label="Remove bookmark"><Icon name="check" /></button></div>
+                <h3>{story.title}</h3>
+                <p>{story.excerpt}</p>
+                <div className="story-footer"><span>{story.source}</span><span><Icon name="clock" size={14} /> {story.time}</span></div>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="empty-state saved-empty"><p>You haven’t saved any stories yet.</p><button onClick={onBack}>Explore latest stories</button></div>
+      )}
+    </section>
+  );
+}
+
 const trending = [
   {
     number: "01",
@@ -321,7 +368,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [bookmarks, setBookmarks] = useState<number[]>([]);
-  const [subscribed, setSubscribed] = useState(false);
+  const [savedView, setSavedView] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [stories, setStories] = useState<Story[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -332,10 +379,23 @@ export default function App() {
   const [detailError, setDetailError] = useState("");
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("signal:saved-stories");
+      if (saved) setBookmarks(JSON.parse(saved));
+    } catch {
+      // Ignore unavailable or malformed browser storage.
+    }
+  }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem("signal:saved-stories", JSON.stringify(bookmarks));
+  }, [bookmarks]);
+
+  useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ limit: "50" });
-    if (activeTopic !== "All stories") params.set("category", topicSlugs[activeTopic] || activeTopic);
-    if (query.trim()) params.set("search", query.trim());
+    if (!savedView && activeTopic !== "All stories") params.set("category", topicSlugs[activeTopic] || activeTopic);
+    if (!savedView && query.trim()) params.set("search", query.trim());
 
     setIsLoading(true);
     setApiError("");
@@ -352,7 +412,7 @@ export default function App() {
       .finally(() => setIsLoading(false));
 
     return () => controller.abort();
-  }, [activeTopic, query]);
+  }, [activeTopic, query, savedView]);
 
   useEffect(() => {
     if (selectedArticleId === null) return;
@@ -376,8 +436,9 @@ export default function App() {
   }, [selectedArticleId]);
 
   const filteredStories = useMemo(() => {
-    return showAll ? stories : stories.slice(0, 3);
-  }, [showAll, stories]);
+    const visible = savedView ? stories.filter((story) => bookmarks.includes(story.id)) : stories;
+    return showAll || savedView ? visible : visible.slice(0, 3);
+  }, [bookmarks, savedView, showAll, stories]);
 
   const liveTrending = stories.slice(0, 3).map((story, index) => ({
     number: `0${index + 1}`,
@@ -386,11 +447,6 @@ export default function App() {
     time: story.time,
   }));
 
-  const subscribe = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSubscribed(true);
-  };
-
   const toggleBookmark = (id: number) => {
     setBookmarks((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
@@ -398,6 +454,13 @@ export default function App() {
   };
 
   const openArticle = (id: number) => setSelectedArticleId(id);
+  const openSaved = () => {
+    setSelectedArticleId(null);
+    setSavedView(true);
+    setActiveTopic("All stories");
+    setQuery("");
+  };
+  const openLatest = () => setSavedView(false);
 
   return (
     <div className="site-shell">
@@ -415,12 +478,12 @@ export default function App() {
         </a>
 
         <nav className="desktop-nav" aria-label="Main navigation">
-          <a className="active" href="#latest">
+          <a className={!savedView ? "active" : ""} href="#latest" onClick={openLatest}>
             Latest
           </a>
           <a href="#topics">Topics</a>
-          <a href="#briefing">The Briefing</a>
           <a href="#about">About</a>
+          <a className={savedView ? "active" : ""} href="#saved" onClick={(event) => { event.preventDefault(); openSaved(); }}>Saved</a>
         </nav>
 
         <div className="header-actions">
@@ -431,9 +494,6 @@ export default function App() {
           >
             <Icon name={searchOpen ? "close" : "search"} />
           </button>
-          <a className="briefing-button" href="#briefing">
-            Get the briefing <Icon name="arrow" size={16} />
-          </a>
           <button
             className="menu-button"
             onClick={() => setMenuOpen(!menuOpen)}
@@ -459,18 +519,16 @@ export default function App() {
 
         {menuOpen && (
           <nav className="mobile-nav" aria-label="Mobile navigation">
-            <a href="#latest" onClick={() => setMenuOpen(false)}>
+            <a href="#latest" onClick={() => { setMenuOpen(false); openLatest(); }}>
               Latest
             </a>
             <a href="#topics" onClick={() => setMenuOpen(false)}>
               Topics
             </a>
-            <a href="#briefing" onClick={() => setMenuOpen(false)}>
-              The Briefing
-            </a>
             <a href="#about" onClick={() => setMenuOpen(false)}>
               About
             </a>
+            <a href="#saved" onClick={() => { setMenuOpen(false); openSaved(); }}>Saved</a>
           </nav>
         )}
       </header>
@@ -483,6 +541,8 @@ export default function App() {
             error={detailError}
             onBack={() => setSelectedArticleId(null)}
           />
+        ) : savedView ? (
+          <SavedStoriesView stories={filteredStories} bookmarks={bookmarks} onOpen={openArticle} onToggleBookmark={toggleBookmark} onBack={openLatest} />
         ) : <>
         <section className="hero">
           <img
@@ -645,45 +705,6 @@ export default function App() {
           )}
         </section>
 
-        <section className="briefing-section" id="briefing">
-          <div className="briefing-glow" />
-          <div className="briefing-content">
-            <p className="eyebrow">
-              <span /> The daily signal
-            </p>
-            <h2>
-              Clarity, delivered
-              <br />
-              to your <em>inbox.</em>
-            </h2>
-            <p>
-              One essential briefing. The most consequential developments in technology and AI,
-              every weekday morning.
-            </p>
-          </div>
-          {subscribed ? (
-            <div className="success-card">
-              <span>
-                <Icon name="check" size={22} />
-              </span>
-              <div>
-                <strong>You’re on the list.</strong>
-                <p>Look out for your first briefing tomorrow morning.</p>
-              </div>
-            </div>
-          ) : (
-            <form className="subscribe-form" onSubmit={subscribe}>
-              <label htmlFor="email">Your email address</label>
-              <div>
-                <input id="email" type="email" placeholder="you@company.com" required />
-                <button type="submit">
-                  Join the briefing <Icon name="arrow" size={17} />
-                </button>
-              </div>
-              <small>No noise. No spam. Unsubscribe anytime.</small>
-            </form>
-          )}
-        </section>
         </>}
       </main>
 
@@ -700,7 +721,7 @@ export default function App() {
         <div className="footer-links">
           <a href="#latest">Stories</a>
           <a href="#topics">Topics</a>
-          <a href="#briefing">Newsletter</a>
+          <a href="#saved">Saved</a>
           <a href="#">Privacy</a>
         </div>
         <small>© 2025 Signal Intelligence</small>

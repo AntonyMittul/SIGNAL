@@ -37,6 +37,8 @@ python -m app.cli
 
 The ingestion command requests English-language coverage, validates article URLs, removes common tracking parameters, keeps GDELT's `seendate` as `discovered_at`, assigns a category, and skips duplicate normalized URLs. GDELT does not require an API key.
 
+The API also starts a background refresh on startup and repeats it every three hours. Configure `INGESTION_INTERVAL_HOURS` or set `INGESTION_ON_STARTUP=false` if needed.
+
 PostgreSQL can be used later by changing `DATABASE_URL`; the SQLAlchemy and Alembic layers remain portable.
 
 ## Article enrichment

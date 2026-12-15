@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     gdelt_max_records: int = 50
     gdelt_timespan: str = "7d"
     gdelt_request_interval: float = 5.0
+    ingestion_interval_hours: float = 3.0
+    ingestion_on_startup: bool = True
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.5-flash"
 

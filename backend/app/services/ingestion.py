@@ -21,6 +21,8 @@ CATEGORIES = (
     ("Cybersecurity", "cybersecurity"),
 )
 
+DEFAULT_GDELT_QUERY = 'sourcelang:english ("artificial intelligence" OR "computer science" OR software OR developer OR programming OR cybersecurity OR technology OR startup OR "venture capital" OR semiconductor OR cloud)'
+
 
 @dataclass(frozen=True, slots=True)
 class IngestionResult:

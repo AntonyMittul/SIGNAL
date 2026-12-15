@@ -838,6 +838,12 @@ h2 em {
   outline: 2px solid #47736e;
   outline-offset: 4px;
 }
+.saved-section {
+  padding-top: 90px;
+}
+.saved-empty {
+  margin-top: 55px;
+}
 
 .briefing-section {
   min-height: 430px;
