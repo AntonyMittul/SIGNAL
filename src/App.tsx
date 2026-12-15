@@ -278,6 +278,26 @@ function SavedStoriesView({
   );
 }
 
+function AboutModal({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="modal-backdrop" role="presentation" onClick={onClose}>
+      <section className="about-modal" role="dialog" aria-modal="true" aria-labelledby="about-title" onClick={(event) => event.stopPropagation()}>
+        <button className="modal-close" onClick={onClose} aria-label="Close About dialog">
+          <Icon name="close" size={20} />
+        </button>
+        <p className="eyebrow dark"><span /> About Signal</p>
+        <h2 id="about-title">Technology intelligence, <em>made clear.</em></h2>
+        <p>
+          SIGNAL is built for curious computer science graduates, developers, and technology-minded readers who want to understand what is changing in AI, software, cybersecurity, and the technology business.
+        </p>
+        <p>
+          It gathers relevant reporting, filters out the noise, and turns important developments into concise, readable summaries—so you can learn faster and keep up with the world without searching through dozens of sources.
+        </p>
+      </section>
+    </div>
+  );
+}
+
 const trending = [
   {
     number: "01",
@@ -369,6 +389,7 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [bookmarks, setBookmarks] = useState<number[]>([]);
   const [savedView, setSavedView] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [stories, setStories] = useState<Story[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -461,6 +482,11 @@ export default function App() {
     setQuery("");
   };
   const openLatest = () => setSavedView(false);
+  const openAbout = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    setAboutOpen(true);
+    setMenuOpen(false);
+  };
 
   return (
     <div className="site-shell">
@@ -482,18 +508,11 @@ export default function App() {
             Latest
           </a>
           <a href="#topics">Topics</a>
-          <a href="#about">About</a>
+          <a href="#about" onClick={openAbout}>About</a>
           <a className={savedView ? "active" : ""} href="#saved" onClick={(event) => { event.preventDefault(); openSaved(); }}>Saved</a>
         </nav>
 
         <div className="header-actions">
-          <button
-            className="icon-button"
-            onClick={() => setSearchOpen(!searchOpen)}
-            aria-label="Search"
-          >
-            <Icon name={searchOpen ? "close" : "search"} />
-          </button>
           <button
             className="menu-button"
             onClick={() => setMenuOpen(!menuOpen)}
@@ -503,20 +522,6 @@ export default function App() {
           </button>
         </div>
 
-        {searchOpen && (
-          <div className="search-panel">
-            <Icon name="search" />
-            <input
-              autoFocus
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search AI, software, companies..."
-              aria-label="Search stories"
-            />
-            <span>ESC</span>
-          </div>
-        )}
-
         {menuOpen && (
           <nav className="mobile-nav" aria-label="Mobile navigation">
             <a href="#latest" onClick={() => { setMenuOpen(false); openLatest(); }}>
@@ -525,7 +530,7 @@ export default function App() {
             <a href="#topics" onClick={() => setMenuOpen(false)}>
               Topics
             </a>
-            <a href="#about" onClick={() => setMenuOpen(false)}>
+            <a href="#about" onClick={openAbout}>
               About
             </a>
             <a href="#saved" onClick={() => { setMenuOpen(false); openSaved(); }}>Saved</a>
@@ -628,6 +633,22 @@ export default function App() {
                 {topic}
               </button>
             ))}
+            <button className="topic-search-button" onClick={() => setSearchOpen(!searchOpen)} aria-label={searchOpen ? "Close search" : "Search stories"}>
+              <Icon name={searchOpen ? "close" : "search"} size={16} />
+            </button>
+            {searchOpen && (
+              <div className="search-panel">
+                <Icon name="search" />
+                <input
+                  autoFocus
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search AI, software, companies..."
+                  aria-label="Search stories"
+                />
+                <span>ESC</span>
+              </div>
+            )}
           </div>
 
           <div className="story-grid">
@@ -726,6 +747,7 @@ export default function App() {
         </div>
         <small>© 2025 Signal Intelligence</small>
       </footer>
+      {aboutOpen && <AboutModal onClose={() => setAboutOpen(false)} />}
     </div>
   );
 }
