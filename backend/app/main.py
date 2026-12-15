@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.news import router as news_router
+from app.api.auth import router as auth_router
 from app.core.config import get_settings
 from app.services.scheduler import interval_seconds, run_ingestion_cycle
 
@@ -39,10 +40,11 @@ app.add_middleware(
     allow_origins=[settings.frontend_origin],
     allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 app.include_router(news_router)
+app.include_router(auth_router)
 
 
 @app.get("/health", tags=["system"])

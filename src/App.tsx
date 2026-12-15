@@ -98,27 +98,7 @@ type Story = {
   imageUrl: string | null;
 };
 
-type AuthUser = { email: string; name: string; provider: "email" | "google" };
-
-function readSavedIds(): number[] {
-  try {
-    const value = JSON.parse(window.localStorage.getItem("signal:saved-stories") || "null");
-    if (Array.isArray(value)) return value.filter((item): item is number => typeof item === "number");
-    return Array.isArray(value?.ids) ? value.ids.filter((item: unknown): item is number => typeof item === "number") : [];
-  } catch {
-    return [];
-  }
-}
-
-function readSavedStoryCards(): Story[] {
-  try {
-    const value = JSON.parse(window.localStorage.getItem("signal:saved-stories") || "null");
-    if (Array.isArray(value)) return value.filter((item): item is Story => Boolean(item && typeof item === "object" && "title" in item));
-    return Array.isArray(value?.stories) ? value.stories : [];
-  } catch {
-    return [];
-  }
-}
+type AuthUser = { email: string; name: string; provider: "email" | "google"; token: string };
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
 
@@ -341,7 +321,10 @@ function AuthModal({ mode, onClose, onSuccess }: { mode: "sign-in" | "sign-up"; 
       callback: (response: { credential: string }) => {
         try {
           const payload = JSON.parse(atob(response.credential.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-          onSuccess({ email: payload.email, name: payload.name || payload.email.split("@")[0], provider: "google" });
+          fetch(`${API_BASE_URL}/auth/google`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential: response.credential }) })
+            .then(async (result) => { const data = await result.json(); if (!result.ok) throw new Error(data.detail || "Google sign-in failed"); return data; })
+            .then((data) => onSuccess({ ...data.user, provider: "google", token: data.token }))
+            .catch((cause) => setError(cause instanceof Error ? cause.message : "Google sign-in failed."));
         } catch {
           setError("Google sign-in could not be completed. Please try again.");
         }
@@ -350,21 +333,21 @@ function AuthModal({ mode, onClose, onSuccess }: { mode: "sign-in" | "sign-up"; 
     googleApi.accounts.id.prompt();
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!email.trim() || !password.trim()) {
       setError("Enter your email address and password to continue.");
       return;
     }
     const normalizedEmail = email.trim().toLowerCase();
-    const users = JSON.parse(window.localStorage.getItem("signal:accounts") || "{}");
-    if (authMode === "sign-in" && users[normalizedEmail] && users[normalizedEmail] !== password) {
-      setError("That password does not match this account.");
-      return;
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/${authMode === "sign-in" ? "login" : "register"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail, password }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.detail || "Authentication failed");
+      onSuccess({ ...payload.user, provider: "email", token: payload.token });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Authentication failed. Please try again.");
     }
-    users[normalizedEmail] = password;
-    window.localStorage.setItem("signal:accounts", JSON.stringify(users));
-    onSuccess({ email: normalizedEmail, name: normalizedEmail.split("@")[0], provider: "email" });
   };
 
   return (
@@ -479,16 +462,17 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [savedStories, setSavedStories] = useState<Story[]>(() => {
-    return readSavedStoryCards();
-  });
-  const [bookmarks, setBookmarks] = useState<number[]>(readSavedIds);
+  const [savedStories, setSavedStories] = useState<Story[]>([]);
+  const [bookmarks, setBookmarks] = useState<number[]>([]);
   const [savedView, setSavedView] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [user, setUser] = useState<AuthUser | null>(() => {
-    try { return JSON.parse(window.localStorage.getItem("signal:user") || "null"); } catch { return null; }
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("signal:user") || "null");
+      return saved?.token ? saved : null;
+    } catch { return null; }
   });
   const [appearance, setAppearance] = useState<"default" | "light" | "dark">(() => {
     const saved = window.localStorage.getItem("signal:appearance");
@@ -505,15 +489,17 @@ export default function App() {
   const [detailError, setDetailError] = useState("");
 
   useEffect(() => {
-    if (user) window.localStorage.setItem(`signal:saved-stories:${user.email}`, JSON.stringify({ ids: bookmarks, stories: savedStories }));
-  }, [bookmarks, savedStories]);
+    // Remove credentials written by the pre-server authentication prototype.
+    window.localStorage.removeItem("signal:accounts");
+  }, []);
 
   useEffect(() => {
-    if (!user) { setSavedStories([]); setBookmarks([]); return; }
+    if (!user) return;
     try {
-      const saved = JSON.parse(window.localStorage.getItem(`signal:saved-stories:${user.email}`) || "null");
-      setSavedStories(Array.isArray(saved?.stories) ? saved.stories : []);
-      setBookmarks(Array.isArray(saved?.ids) ? saved.ids : []);
+      fetch(`${API_BASE_URL}/auth/saved`, { headers: { Authorization: `Bearer ${user.token}` } })
+        .then(async (response) => { if (!response.ok) throw new Error("Saved stories could not be loaded"); return response.json(); })
+        .then((items: NewsArticle[]) => { const cards = items.map(toStory); setSavedStories(cards); setBookmarks(cards.map((story) => story.id)); })
+        .catch(() => { setSavedStories([]); setBookmarks([]); });
     } catch { setSavedStories([]); setBookmarks([]); }
   }, [user]);
 
@@ -589,13 +575,9 @@ export default function App() {
       return;
     }
     const isSaved = bookmarks.includes(id);
-    setBookmarks((current) => isSaved ? current.filter((item) => item !== id) : [...current, id]);
-    if (isSaved) {
-      setSavedStories((current) => current.filter((story) => story.id !== id));
-    } else {
-      const story = stories.find((item) => item.id === id);
-      if (story) setSavedStories((current) => current.some((item) => item.id === id) ? current : [...current, story]);
-    }
+    fetch(`${API_BASE_URL}/auth/saved/${id}`, { method: isSaved ? "DELETE" : "POST", headers: { Authorization: `Bearer ${user.token}` } })
+      .then((response) => { if (!response.ok) throw new Error("Saved story update failed"); setBookmarks((current) => isSaved ? current.filter((item) => item !== id) : [...current, id]); if (isSaved) setSavedStories((current) => current.filter((story) => story.id !== id)); else { const story = stories.find((item) => item.id === id); if (story) setSavedStories((current) => current.some((item) => item.id === id) ? current : [...current, story]); } })
+      .catch(() => setApiError("We couldn’t update your saved stories. Please try again."));
   };
 
   const openArticle = (id: number) => setSelectedArticleId(id);
@@ -624,6 +606,8 @@ export default function App() {
   const signOut = () => {
     setUser(null);
     window.localStorage.removeItem("signal:user");
+    setSavedStories([]);
+    setBookmarks([]);
     setSavedView(false);
   };
 

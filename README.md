@@ -39,6 +39,10 @@ The ingestion command requests English-language coverage, validates article URLs
 
 The API also starts a background refresh on startup and repeats it every three hours. Each refresh automatically runs the enrichment worker for pending stories, so new feeds receive summaries without a separate command. Configure `INGESTION_INTERVAL_HOURS` or set `INGESTION_ON_STARTUP=false` if needed.
 
+## Authentication
+
+Authentication uses the SQLite database for users and per-user saved stories. Run `alembic upgrade head` after pulling the project, then set `AUTH_SECRET` to a long random value and `GOOGLE_CLIENT_ID` to the same web client ID used by the frontend. Set `VITE_GOOGLE_CLIENT_ID` in the frontend environment. Passwords are hashed on the server and Google credentials are verified server-side before a session is issued.
+
 PostgreSQL can be used later by changing `DATABASE_URL`; the SQLAlchemy and Alembic layers remain portable.
 
 ## Article enrichment

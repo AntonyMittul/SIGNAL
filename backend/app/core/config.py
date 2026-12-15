@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     ingestion_on_startup: bool = True
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.5-flash"
+    google_client_id: str | None = None
+    auth_secret: str = "change-this-development-secret"
+    auth_token_hours: int = 168
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
