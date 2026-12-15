@@ -100,7 +100,7 @@ type Story = {
 
 type AuthUser = { email: string; name: string; provider: "email" | "google"; token: string };
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? "https://signal-cbvo.onrender.com/api" : "http://127.0.0.1:8000/api");
 
 const topics = [
   "All stories",
