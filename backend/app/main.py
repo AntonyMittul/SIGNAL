@@ -47,6 +47,11 @@ app.include_router(news_router)
 app.include_router(auth_router)
 
 
+@app.get("/", tags=["system"])
+def root() -> dict[str, str]:
+    return {"service": "signal-api", "status": "ok"}
+
+
 @app.get("/health", tags=["system"])
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "signal-api"}
